@@ -15,9 +15,14 @@ public class GameService {
 
     public void syncGamesFromSteam(int targetCount) {
         System.out.println("\nBuscando jogos na Steam API...");
-        List<Integer> ids = steamApi.fetchPopularAppIds(targetCount * 10);
+        List<Integer> ids = steamApi.fetchPopularAppIds(Math.max(targetCount * 25, 100));
         int fetched = 0;
         int tried = 0;
+
+        if (ids.isEmpty()) {
+            System.out.println("Nenhum app retornado pela Steam API.");
+            return;
+        }
 
         for (int id : ids) {
             if (fetched >= targetCount) break;

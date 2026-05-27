@@ -1,6 +1,5 @@
 package com.trabalhomontanha.gamerzone.client;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -12,13 +11,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 public class SteamApiClient {
-    private static final String APP_LIST_URL = "https://api.steampowered.com/ISteamApps/GetAppList/v2/";
     private static final String APP_DETAIL_URL = "https://store.steampowered.com/api/appdetails?appids=%d&cc=br&l=portuguese";
     private static final String REVIEWS_URL = "https://store.steampowered.com/appreviews/%d?json=1&language=all&purchase_type=all";
+    private static final List<Integer> POPULAR_GAME_APP_IDS = List.of(
+        730, 570, 578080, 271590, 1172470, 1245620, 1086940, 292030, 105600, 413150,
+        359550, 252490, 1091500, 381210, 346110, 367520, 4000, 322330, 892970, 236390,
+        444090, 218620, 304930, 394360, 489830, 582010, 814380, 227300, 945360, 553850,
+        1145360, 632360, 242760, 1326470, 550, 620, 440, 239140, 1240440, 1551360,
+        220, 250900, 294100, 648800, 1794680, 1174180, 1172620, 1085660, 1151340, 377160,
+        620980, 524220, 960090, 976730, 646570, 211820, 632470, 1229490, 1248130
+    );
 
     private final HttpClient http;
 
@@ -30,23 +35,7 @@ public class SteamApiClient {
     }
 
     public List<Integer> fetchPopularAppIds(int limit) {
-        try {
-            String body = get(APP_LIST_URL);
-            JsonObject root = JsonParser.parseString(body).getAsJsonObject();
-            JsonArray apps = root.getAsJsonObject("applist").getAsJsonArray("apps");
-            List<Integer> ids = new ArrayList<>();
-            for (JsonElement element : apps) {
-                JsonObject app = element.getAsJsonObject();
-                if (app.has("appid") && app.has("name") && !app.get("name").getAsString().isBlank()) {
-                    ids.add(app.get("appid").getAsInt());
-                }
-            }
-            Collections.shuffle(ids);
-            return ids.subList(0, Math.min(limit, ids.size()));
-        } catch (Exception e) {
-            System.err.println("Erro ao buscar lista de apps: " + e.getMessage());
-            return Collections.emptyList();
-        }
+        return POPULAR_GAME_APP_IDS.subList(0, Math.min(limit, POPULAR_GAME_APP_IDS.size()));
     }
 
     public Game fetchGameDetail(int appId) {
