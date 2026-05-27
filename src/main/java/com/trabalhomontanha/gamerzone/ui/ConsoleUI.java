@@ -3,7 +3,6 @@ package com.trabalhomontanha.gamerzone.ui;
 import com.trabalhomontanha.gamerzone.model.Game;
 import com.trabalhomontanha.gamerzone.service.GameService;
 import java.util.List;
-import java.util.Scanner;
 
 public class ConsoleUI {
     public static final String RESET = "\u001B[0m";
@@ -64,18 +63,6 @@ public class ConsoleUI {
         System.out.printf("%n%sExibindo %d-%d de %d jogos%s%n", GRAY, start + 1, end, games.size(), RESET);
     }
 
-    public static String prompt(String label) {
-        System.out.print(" " + YELLOW + label + RESET + " ");
-        return new Scanner(System.in).nextLine();
-    }
-
-    public static String promptPassword(String label) {
-        if (System.console() != null) {
-            char[] password = System.console().readPassword(" " + YELLOW + label + RESET + " ");
-            return new String(password);
-        }
-        return prompt(label);
-    }
 
     private static String formatNumber(int n) {
         if (n >= 1_000_000) return String.format("%.1fM", n / 1_000_000.0);

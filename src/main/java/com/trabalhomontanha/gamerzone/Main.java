@@ -49,7 +49,7 @@ public class Main {
     private static void doLogin() {
         ConsoleUI.printSectionHeader("LOGIN");
         String username = readLine("Usuario: ");
-        String password = ConsoleUI.promptPassword("Senha: ");
+        String password = readPassword("Senha: ");
         User user = authService.login(username, password);
         if (user == null) {
             ConsoleUI.printError("Usuario ou senha invalidos.");
@@ -62,7 +62,7 @@ public class Main {
     private static void doRegister() {
         ConsoleUI.printSectionHeader("CRIAR CONTA");
         String username = readLine("Usuario: ");
-        String password = ConsoleUI.promptPassword("Senha (min. 4 caracteres): ");
+        String password = readPassword("Senha (min. 4 caracteres): ");
         if (password.length() < 4) {
             ConsoleUI.printError("Senha muito curta.");
             return;
@@ -173,6 +173,14 @@ public class Main {
         return scanner.nextLine().trim();
     }
 
+    private static String readPassword(String label) {
+        if (System.console() != null) {
+            char[] password = System.console().readPassword(label);
+            return new String(password);
+        }
+        return readLine(label);
+    }
+
     private static int readInt(String label) {
         try {
             return Integer.parseInt(readLine(label));
@@ -183,6 +191,7 @@ public class Main {
 
     private static void exit() {
         ConsoleUI.printInfo("Ate logo!");
+        scanner.close();
         DatabaseManager.close();
         System.exit(0);
     }
