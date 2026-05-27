@@ -174,10 +174,6 @@ public class Main {
     }
 
     private static String readPassword(String label) {
-        if (System.console() != null) {
-            char[] password = System.console().readPassword(label);
-            return new String(password);
-        }
         return readLine(label);
     }
 
