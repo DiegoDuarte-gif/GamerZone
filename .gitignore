@@ -1,0 +1,12 @@
+target/
+*.log
+*.db
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+backup-grok-*/
+/.DS_Store
+*.class
