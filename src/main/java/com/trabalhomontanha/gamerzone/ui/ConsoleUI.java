@@ -1,6 +1,7 @@
 package com.trabalhomontanha.gamerzone.ui;
 
 import com.trabalhomontanha.gamerzone.model.Game;
+import com.trabalhomontanha.gamerzone.model.GameRecommendation;
 import com.trabalhomontanha.gamerzone.service.GameService;
 import java.util.List;
 
@@ -63,6 +64,31 @@ public class ConsoleUI {
         System.out.printf("%n%sExibindo %d-%d de %d jogos%s%n", GRAY, start + 1, end, games.size(), RESET);
     }
 
+    public static void printRecommendationCard(int index, GameRecommendation recommendation, boolean inLibrary) {
+        printGameCard(index, recommendation.getGame(), inLibrary);
+        System.out.printf(" %sSimilaridade:%s %.1f pontos%n", GRAY, RESET, recommendation.getScore());
+        for (String reason : recommendation.getReasons()) {
+            System.out.printf(" %s- %s%s%n", BLUE, reason, RESET);
+        }
+    }
+
+    public static void printRecommendationsPage(
+        List<GameRecommendation> recommendations,
+        int userId,
+        GameService service,
+        int page,
+        int pageSize
+    ) {
+        int start = page * pageSize;
+        int end = Math.min(start + pageSize, recommendations.size());
+        for (int i = start; i < end; i++) {
+            GameRecommendation recommendation = recommendations.get(i);
+            Game game = recommendation.getGame();
+            printRecommendationCard(i + 1, recommendation, service.isInLibrary(userId, game.getAppId()));
+        }
+        System.out.printf("%n%sExibindo %d-%d de %d recomendacoes%s%n",
+            GRAY, start + 1, end, recommendations.size(), RESET);
+    }
 
     private static String formatNumber(int n) {
         if (n >= 1_000_000) return String.format("%.1fM", n / 1_000_000.0);

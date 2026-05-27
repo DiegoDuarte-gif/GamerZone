@@ -2,6 +2,7 @@ package com.trabalhomontanha.gamerzone;
 
 import com.trabalhomontanha.gamerzone.dao.DatabaseManager;
 import com.trabalhomontanha.gamerzone.model.Game;
+import com.trabalhomontanha.gamerzone.model.GameRecommendation;
 import com.trabalhomontanha.gamerzone.model.User;
 import com.trabalhomontanha.gamerzone.service.AuthService;
 import com.trabalhomontanha.gamerzone.service.GameService;
@@ -111,7 +112,30 @@ public class Main {
     }
 
     private static void showRecommendations() {
-        showGameList("RECOMENDACOES", gameService.getRecommendations(currentUser.getId()), true);
+        List<GameRecommendation> recommendations = gameService.getRecommendations(currentUser.getId());
+        ConsoleUI.printSectionHeader("RECOMENDACOES");
+        if (recommendations.isEmpty()) {
+            ConsoleUI.printInfo("Nenhuma recomendacao encontrada.");
+            return;
+        }
+
+        int page = 0;
+        int pageSize = 10;
+        while (true) {
+            ConsoleUI.printRecommendationsPage(recommendations, currentUser.getId(), gameService, page, pageSize);
+            System.out.println();
+            ConsoleUI.printMenuOption("n", "Proxima pagina");
+            ConsoleUI.printMenuOption("p", "Pagina anterior");
+            ConsoleUI.printMenuOption("a", "Adicionar jogo a biblioteca");
+            ConsoleUI.printMenuOption("0", "Voltar");
+
+            String choice = readLine("Escolha: ").trim().toLowerCase();
+            if ("0".equals(choice)) return;
+            if ("n".equals(choice) && (page + 1) * pageSize < recommendations.size()) page++;
+            else if ("p".equals(choice) && page > 0) page--;
+            else if ("a".equals(choice)) addRecommendationToLibrary(recommendations);
+            else ConsoleUI.printError("Opcao invalida.");
+        }
     }
 
     private static void showGameList(String title, List<Game> games, boolean allowAdd) {
@@ -159,6 +183,22 @@ public class Main {
         }
     }
 
+    private static void addRecommendationToLibrary(List<GameRecommendation> recommendations) {
+        int index = readInt("Numero do jogo: ") - 1;
+        if (index < 0 || index >= recommendations.size()) {
+            ConsoleUI.printError("Jogo invalido.");
+            return;
+        }
+
+        Game game = recommendations.get(index).getGame();
+        boolean changed = gameService.favoriteGame(currentUser.getId(), game.getAppId());
+        if (changed) {
+            ConsoleUI.printSuccess("Jogo adicionado a biblioteca.");
+        } else {
+            ConsoleUI.printInfo("Esse jogo ja esta na biblioteca.");
+        }
+    }
+
     private static void doSync() {
         int count = readInt("Quantos jogos sincronizar? ");
         if (count <= 0) {
@@ -174,10 +214,6 @@ public class Main {
     }
 
     private static String readPassword(String label) {
-        if (System.console() != null) {
-            char[] password = System.console().readPassword(label);
-            return new String(password);
-        }
         return readLine(label);
     }
 

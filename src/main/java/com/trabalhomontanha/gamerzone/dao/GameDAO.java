@@ -1,13 +1,17 @@
 package com.trabalhomontanha.gamerzone.dao;
 
 import com.trabalhomontanha.gamerzone.model.Game;
+import com.trabalhomontanha.gamerzone.model.GameRecommendation;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class GameDAO {
@@ -127,30 +131,28 @@ public class GameDAO {
         return results;
     }
 
-    public List<Game> getRecommendations(int userId, int limit) {
+    public List<GameRecommendation> getRecommendations(int userId, int limit) {
         List<Game> library = getLibrary(userId);
-        if (library.isEmpty()) return getTopRatedGames(limit);
+        if (library.isEmpty()) return getFallbackRecommendations(limit);
 
-        Set<String> genres = new HashSet<>();
-        for (Game game : library) {
-            if (game.getGenres() == null) continue;
-            for (String genre : game.getGenres().split(",")) {
-                genres.add(genre.trim().toLowerCase());
-            }
-        }
+        Map<String, Integer> genreProfile = buildGenreProfile(library);
+        Map<String, Integer> keywordProfile = buildKeywordProfile(library);
 
-        List<Game> recommendations = new ArrayList<>();
+        List<GameRecommendation> recommendations = new ArrayList<>();
         for (Game game : getAllGames()) {
-            if (isInLibrary(userId, game.getAppId()) || game.getGenres() == null) continue;
-            for (String genre : game.getGenres().split(",")) {
-                if (genres.contains(genre.trim().toLowerCase())) {
-                    recommendations.add(game);
-                    break;
-                }
-            }
-            if (recommendations.size() >= limit) break;
+            if (isInLibrary(userId, game.getAppId())) continue;
+
+            Set<String> matchedGenres = findMatches(splitGenres(game.getGenres()), genreProfile.keySet());
+            Set<String> matchedKeywords = findMatches(extractKeywords(game), keywordProfile.keySet());
+            double score = calculateRecommendationScore(game, matchedGenres, matchedKeywords, genreProfile, keywordProfile);
+
+            if (score <= 0) continue;
+            recommendations.add(new GameRecommendation(game, score, buildReasons(game, matchedGenres, matchedKeywords)));
         }
-        return recommendations.isEmpty() ? getTopRatedGames(limit) : recommendations;
+
+        recommendations.sort(Comparator.comparingDouble(GameRecommendation::getScore).reversed());
+        if (recommendations.isEmpty()) return getFallbackRecommendations(limit);
+        return recommendations.subList(0, Math.min(limit, recommendations.size()));
     }
 
     private List<Game> queryGames(String sql) {
@@ -173,5 +175,159 @@ public class GameDAO {
             rs.getInt("total_reviews"),
             rs.getString("short_description")
         );
+    }
+
+    private List<GameRecommendation> getFallbackRecommendations(int limit) {
+        List<GameRecommendation> recommendations = new ArrayList<>();
+        for (Game game : getTopRatedGames(limit)) {
+            recommendations.add(new GameRecommendation(
+                game,
+                qualityScore(game),
+                List.of("Biblioteca vazia: mostrando jogos populares e bem avaliados")
+            ));
+        }
+        return recommendations;
+    }
+
+    private Map<String, Integer> buildGenreProfile(List<Game> library) {
+        Map<String, Integer> profile = new HashMap<>();
+        for (Game game : library) {
+            for (String genre : splitGenres(game.getGenres())) {
+                profile.merge(genre, 1, Integer::sum);
+            }
+        }
+        return profile;
+    }
+
+    private Map<String, Integer> buildKeywordProfile(List<Game> library) {
+        Map<String, Integer> profile = new HashMap<>();
+        for (Game game : library) {
+            for (String keyword : extractKeywords(game)) {
+                profile.merge(keyword, 1, Integer::sum);
+            }
+        }
+        return profile;
+    }
+
+    private double calculateRecommendationScore(
+        Game game,
+        Set<String> matchedGenres,
+        Set<String> matchedKeywords,
+        Map<String, Integer> genreProfile,
+        Map<String, Integer> keywordProfile
+    ) {
+        double score = qualityScore(game);
+
+        for (String genre : matchedGenres) {
+            score += 35.0 + genreProfile.getOrDefault(genre, 0) * 12.0;
+        }
+        for (String keyword : matchedKeywords) {
+            score += 4.0 + keywordProfile.getOrDefault(keyword, 0) * 2.0;
+        }
+        if (!matchedGenres.isEmpty() && !matchedKeywords.isEmpty()) {
+            score += 12.0;
+        }
+        return score;
+    }
+
+    private double qualityScore(Game game) {
+        double reviewWeight = Math.log10(Math.max(game.getTotalReviews(), 1)) * 3.0;
+        return game.getPositiveRatio() * 25.0 + reviewWeight;
+    }
+
+    private List<String> buildReasons(Game game, Set<String> matchedGenres, Set<String> matchedKeywords) {
+        List<String> reasons = new ArrayList<>();
+        if (!matchedGenres.isEmpty()) {
+            reasons.add("Generos em comum: " + joinTop(matchedGenres, 3));
+        }
+        if (!matchedKeywords.isEmpty()) {
+            reasons.add("Termos parecidos: " + joinTop(matchedKeywords, 4));
+        }
+        if (game.getPositiveRatio() >= 0.85) {
+            reasons.add("Muito bem avaliado: " + Math.round(game.getPositiveRatio() * 100) + "% positivo");
+        }
+        if (game.getTotalReviews() >= 100_000) {
+            reasons.add("Popular: " + formatNumber(game.getTotalReviews()) + " avaliacoes");
+        }
+        if (reasons.isEmpty()) {
+            reasons.add("Boa avaliacao geral para explorar");
+        }
+        return reasons;
+    }
+
+    private Set<String> findMatches(Set<String> values, Set<String> profile) {
+        Set<String> matches = new LinkedHashSet<>();
+        for (String value : values) {
+            if (profile.contains(value)) {
+                matches.add(value);
+            }
+        }
+        return matches;
+    }
+
+    private Set<String> splitGenres(String genres) {
+        Set<String> result = new LinkedHashSet<>();
+        if (genres == null || genres.isBlank()) return result;
+
+        for (String genre : genres.split(",")) {
+            String normalized = normalize(genre);
+            if (!normalized.isBlank()) {
+                result.add(normalized);
+            }
+        }
+        return result;
+    }
+
+    private Set<String> extractKeywords(Game game) {
+        Set<String> keywords = new LinkedHashSet<>();
+        addKeywords(keywords, game.getName());
+        addKeywords(keywords, game.getShortDescription());
+        return keywords;
+    }
+
+    private void addKeywords(Set<String> keywords, String text) {
+        if (text == null || text.isBlank()) return;
+
+        String cleaned = text.toLowerCase()
+            .replaceAll("[^a-z0-9 ]", " ");
+        for (String word : cleaned.split("\\s+")) {
+            if (word.length() >= 4 && !isStopWord(word)) {
+                keywords.add(word);
+            }
+        }
+    }
+
+    private boolean isStopWord(String word) {
+        return Set.of(
+            "this", "that", "with", "from", "your", "into", "game", "play", "para",
+            "como", "com", "uma", "dos", "das", "que", "seu", "sua", "seus", "suas",
+            "jogo", "jogos", "voce", "mais", "pela", "pelo", "onde", "cada"
+        ).contains(word);
+    }
+
+    private String normalize(String value) {
+        return value.trim().toLowerCase();
+    }
+
+    private String joinTop(Set<String> values, int limit) {
+        List<String> top = new ArrayList<>();
+        int count = 0;
+        for (String value : values) {
+            if (count >= limit) break;
+            top.add(capitalize(value));
+            count++;
+        }
+        return String.join(", ", top);
+    }
+
+    private String capitalize(String value) {
+        if (value == null || value.isBlank()) return "";
+        return value.substring(0, 1).toUpperCase() + value.substring(1);
+    }
+
+    private String formatNumber(int n) {
+        if (n >= 1_000_000) return String.format("%.1fM", n / 1_000_000.0);
+        if (n >= 1_000) return String.format("%.1fk", n / 1_000.0);
+        return String.valueOf(n);
     }
 }

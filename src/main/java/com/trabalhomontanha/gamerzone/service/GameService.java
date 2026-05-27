@@ -3,6 +3,7 @@ package com.trabalhomontanha.gamerzone.service;
 import com.trabalhomontanha.gamerzone.client.SteamApiClient;
 import com.trabalhomontanha.gamerzone.dao.GameDAO;
 import com.trabalhomontanha.gamerzone.model.Game;
+import com.trabalhomontanha.gamerzone.model.GameRecommendation;
 import java.util.List;
 
 public class GameService {
@@ -42,7 +43,7 @@ public class GameService {
     public boolean unfavoriteGame(int userId, int appId) { return gameDAO.removeFromLibrary(userId, appId); }
     public boolean isInLibrary(int userId, int appId) { return gameDAO.isInLibrary(userId, appId); }
     public List<Game> getLibrary(int userId) { return gameDAO.getLibrary(userId); }
-    public List<Game> getRecommendations(int userId) { return gameDAO.getRecommendations(userId, 10); }
+    public List<GameRecommendation> getRecommendations(int userId) { return gameDAO.getRecommendations(userId, 10); }
 
     private void printProgress(int current, int total) {
         int pct = (int) ((double) current / total * 100);
