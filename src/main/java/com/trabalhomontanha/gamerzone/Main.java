@@ -81,7 +81,7 @@ public class Main {
         ConsoleUI.printMenuOption("2", "Pesquisar jogo");
         ConsoleUI.printMenuOption("3", "Minha biblioteca (" + gameService.getLibrary(currentUser.getId()).size() + " jogos)");
         ConsoleUI.printMenuOption("4", "Recomendacoes para mim");
-        ConsoleUI.printMenuOption("5", "Atualizar catalogo (Steam API)");
+        ConsoleUI.printMenuOption("5", "Sincronizar mais jogos (Steam API)");
         ConsoleUI.printMenuOption("0", "Sair / trocar conta");
 
         switch (readLine("Escolha: ")) {
@@ -200,7 +200,7 @@ public class Main {
     }
 
     private static void doSync() {
-        int count = readInt("Quantos jogos sincronizar? ");
+        int count = readInt("Quantos jogos novos sincronizar? ");
         if (count <= 0) {
             ConsoleUI.printError("Informe um numero maior que zero.");
             return;

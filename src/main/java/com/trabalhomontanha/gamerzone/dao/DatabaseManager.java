@@ -46,11 +46,23 @@ public class DatabaseManager {
                 FOREIGN KEY (app_id) REFERENCES games(app_id)
             )
             """;
+        String createSyncState = """
+            CREATE TABLE IF NOT EXISTS sync_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                next_popular_index INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """;
 
         try (Statement statement = getConnection().createStatement()) {
             statement.execute(createUsers);
             statement.execute(createGames);
             statement.execute(createLibrary);
+            statement.execute(createSyncState);
+            statement.execute("""
+                INSERT OR IGNORE INTO sync_state (id, next_popular_index)
+                VALUES (1, 0)
+                """);
         } catch (SQLException e) {
             System.err.println("Erro ao inicializar banco de dados: " + e.getMessage());
         }

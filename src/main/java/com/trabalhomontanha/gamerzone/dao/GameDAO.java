@@ -78,6 +78,43 @@ public class GameDAO {
         return 0;
     }
 
+    public boolean existsGame(int appId) {
+        String sql = "SELECT 1 FROM games WHERE app_id = ?";
+        try (PreparedStatement statement = DatabaseManager.getConnection().prepareStatement(sql)) {
+            statement.setInt(1, appId);
+            return statement.executeQuery().next();
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    public int getNextPopularSyncIndex() {
+        String sql = "SELECT next_popular_index FROM sync_state WHERE id = 1";
+        try (Statement statement = DatabaseManager.getConnection().createStatement();
+             ResultSet rs = statement.executeQuery(sql)) {
+            if (rs.next()) return rs.getInt("next_popular_index");
+        } catch (SQLException e) {
+            System.err.println("Erro ao ler estado de sincronizacao: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    public void updateNextPopularSyncIndex(int nextIndex) {
+        String sql = """
+            INSERT INTO sync_state (id, next_popular_index, updated_at)
+            VALUES (1, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+                next_popular_index = excluded.next_popular_index,
+                updated_at = CURRENT_TIMESTAMP
+            """;
+        try (PreparedStatement statement = DatabaseManager.getConnection().prepareStatement(sql)) {
+            statement.setInt(1, Math.max(nextIndex, 0));
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("Erro ao salvar estado de sincronizacao: " + e.getMessage());
+        }
+    }
+
     public boolean addToLibrary(int userId, int appId) {
         String sql = "INSERT OR IGNORE INTO library (user_id, app_id) VALUES (?, ?)";
         try (PreparedStatement statement = DatabaseManager.getConnection().prepareStatement(sql)) {
